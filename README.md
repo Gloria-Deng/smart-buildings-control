@@ -1,50 +1,56 @@
-# 智慧楼宇暖通空调时序控制与热平衡调度（NeurIPS 2026 Smart Buildings）
+<p align="right">
+  <a href="README_zh.md">
+    <img src="https://img.shields.io/badge/Language-%E4%B8%AD%E6%96%87-blue?style=for-the-badge" alt="Switch to Chinese">
+  </a>
+</p>
 
-**NeurIPS 2026 Smart Buildings Control Competition** 的独立工程解决方案。针对多温区商业楼宇每 5 分钟下发风机转速、送风温差、静压、新风回风比、热水温度及末端风阀再热指令的闭环控制任务，从物理热力学第一性原理设计在线热平衡辨识与离散工况枚举调度控制器（`HeatBalanceDispatchPolicy`）。
+# NeurIPS 2026 Smart Buildings — HVAC Sequential Control & Heat-Balance Dispatch
+
+An independent engineering solution for the **NeurIPS 2026 Smart Buildings Control Competition**. For the closed-loop multi-zone commercial building control task—issuing fan speed, supply air temperature differential, static pressure, outside/return air damper ratio, hot water temperature, and terminal VAV damper/reheat commands every 5 minutes—we design an online heat-balance identification and discrete-regime enumeration dispatch controller (`HeatBalanceDispatchPolicy`) from first-principles thermodynamics.
 
 ---
 
-## 核心成绩与泛化验证
+## Key Results & Generalization Validation
 
-| 策略版本 | 公开榜损失（越低越好） | 跨气候/楼宇对比验证 |
+| Policy Version | Public LB Loss (Lower is Better) | Cross-Climate / Building Validation |
 |---|---|---|
-| **`policy_v2b`（Sub `59529558`, 2026-12-08）** | **0.00948** | 零保守裕度边界微调（`BASE_MARGIN = 0.0`），较 `v2` 进一步下降 0.5% |
-| **`policy_v2`（Sub `59374750` / `59443956`）** | **0.00953** | 30 训练场景均值 **0.00669**；16 个气象留出场景均值 **0.00877** |
-| **自建未知楼型 4 场景泛化验证** | — | 四套未见过建筑结构 8,640 步均值 **0.01590**，零崩坏，优于官方 PID 基线（0.0564） |
+| **`policy_v2b` (Sub `59529558`, 2026-12-08)** | **0.00948** | Zero conservative margin boundary tuning (`BASE_MARGIN = 0.0`), further reducing loss by 0.5% over `v2` |
+| **`policy_v2` (Sub `59374750` / `59443956`)** | **0.00953** | Mean **0.00669** across 30 training scenarios; mean **0.00877** across 16 held-out weather scenarios |
+| **4 Unseen Custom Building Generalization Scenarios** | — | Mean **0.01590** over 8,640 steps across four unseen building layouts with zero blowups, outperforming the official PID baseline (0.0564) |
 
 ---
 
-## 原创三层物理调度架构（`src/policy_v2b.py`、`src/policy_v2.py`）
+## Original Three-Layer Physics Dispatch Architecture (`src/policy_v2b.py`, `src/policy_v2.py`)
 
-1. **逐区在线热平衡辨识（`ZoneObserver`）**：
-   - 在每个控制步根据物理房间热容、围护结构热耦合及内部人员发热估算实时更新单区热平衡模型，桥接观测一步延迟并精准预测下一时刻温度响应。
-2. **逐空气处理机离散工况闭式寻优（`Dispatch`）**：
-   - 将电耗与碳排折算为统一燃气等效瓦特权重（`ELECTRIC_WEIGHT = 1.9`）；枚举各 AHU 运行模式（关闭 / 不同静压与送风设定值及回风比组合），在闭式解析求解每区风门与末端再热阀最小代价后全局选择总成本最低控制点。
-3. **人员占用衰减感知与舒适死区释放（`OccupancySense`）**：
-   - 动态跟踪人数变化并归因至温度产生单人步进响应的温区，在无人空置期果断停机释放舒适惩罚窗口。
-4. **自动化离线评估与隐私笔记本打包器（`src/evaluate_policy.py`、`src/package_submission.py`）**：
-   - 支持无联网环境笔记本自动构建（`submission.parquet`）及多气候仿真基准批量回测。
+1. **Per-Zone Online Heat-Balance Identification (`ZoneObserver`)**:
+   - Updates a single-zone heat-balance model online at every control step from physical thermal capacitance, envelope thermal coupling, and estimated internal occupant heat gain, bridging one-step observation delay to accurately predict next-step temperature response.
+2. **Per-AHU Closed-Form Discrete-Regime Optimization (`Dispatch`)**:
+   - Converts electricity consumption and carbon emissions into unified gas-equivalent watt weights (`ELECTRIC_WEIGHT = 1.9`); enumerates AHU operating modes (off / combinations of static pressure, supply setpoint, and return air ratio), solves per-zone damper and terminal reheat valve minimum cost in closed form, and globally selects the lowest total-cost operating point.
+3. **Occupancy Decay Sensing & Comfort Deadband Release (`OccupancySense`)**:
+   - Dynamically tracks occupancy changes and attributes them to zones exhibiting single-occupant step temperature responses, decisively shutting down equipment during unoccupied periods to exploit zero-comfort-penalty windows.
+4. **Automated Offline Evaluation & Private Notebook Packager (`src/evaluate_policy.py`, `src/package_submission.py`)**:
+   - Supports automated offline-notebook builds (`submission.parquet`) without internet access and parallel multi-climate closed-loop simulation benchmarking.
 
 ---
 
-## 仓库结构
+## Repository Structure
 
 ```text
 smart-buildings-control/
 ├── src/
-│   ├── policy_v2b.py          # 0.00948 最佳热平衡离散调度控制器 (BASE_MARGIN=0.0)
-│   ├── policy_v2.py           # 0.00953 在线热平衡辨识与 AHU 工况枚举基准版本
-│   ├── policy.py              # PID + 最劣温区冷水复位参考封装
-│   ├── evaluate_policy.py     # 多气候/多楼型闭环仿真并行评测脚手架
-│   ├── package_submission.py  # 独立无依赖评估笔记本自动化打包器
-│   └── make_submission_nb.py  # 基础推理笔记本生成器
+│   ├── policy_v2b.py          # 0.00948 best heat-balance discrete dispatch controller (BASE_MARGIN=0.0)
+│   ├── policy_v2.py           # 0.00953 baseline online heat-balance & AHU regime enumeration policy
+│   ├── policy.py              # PID + worst-zone chilled-water reset reference wrapper
+│   ├── evaluate_policy.py     # Multi-climate / multi-building closed-loop parallel evaluation harness
+│   ├── package_submission.py  # Standalone dependency-free evaluation notebook packager
+│   └── make_submission_nb.py  # Base inference notebook generator
 ├── requirements.txt
 └── LICENSE
 ```
 
 ---
 
-## 快速开始
+## Quick Start
 
 ```bash
 pip install -r requirements.txt
